@@ -145,17 +145,3 @@ Live URL in README = single biggest resume signal. Recruiters click it.
 
 ---
 
-## Interview Talking Points
-
-1. **Edge risk coloring** — "Risk mapping was a design decision: color encodes meaning spatially. A red edge tells the driver more in 50ms than a table ever could."
-2. **Traffic animation** — "Linear interpolation: `x = sx + (tx-sx)*progress`. Same math as Google Maps vehicle markers. No library needed."
-3. **Smooth transitions** — "Fading old path uses `alpha -= 0.04` per frame in a `requestAnimationFrame` loop. Standard technique for perceived performance."
-4. **A* heuristic** — "Haversine is admissible because great-circle distance ≤ road distance. This is the formal proof the algorithm is optimal."
-5. **Algorithm Visualizer** — "I built this to prove I understand frontier expansion, not just the output. Every node color has semantic meaning."
-6. **Segment breakdown** — "Systems thinking: users need to know *why* a route was chosen, not just the path. This builds trust."
-7. **Heuristic Decision Engine** — "I named it correctly. It's not AI — it's a deterministic rule system. Naming matters in production systems."
-8. **Weather integration** — "External API pipeline: OpenMeteo → parse code/precip → map to risk delta → inject into edge weight calculation → re-run algorithm."
-9. **Auto Demo** — "Designed for interviews. Shows: compute → anomaly detection → re-route → replay in one click."
-10. **PWA + Offline** — "Service worker intercepts `fetch`, serves cached assets. Relevant for NH highways with poor connectivity."
-
----
