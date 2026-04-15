@@ -159,19 +159,3 @@ Live URL in README = single biggest resume signal. Recruiters click it.
 10. **PWA + Offline** — "Service worker intercepts `fetch`, serves cached assets. Relevant for NH highways with poor connectivity."
 
 ---
-
-## Resume Bullets (Copy These)
-
-```
-• Built PathIQ v4, a full-stack India route intelligence system with A*/Dijkstra toggle,
-  edge-level risk coloring, and real-time traffic animation using canvas linear interpolation
-
-• Implemented smooth route transition UX (fade-in/fade-out via requestAnimationFrame),
-  live weather risk injection via OpenMeteo API, and step-by-step algorithm visualizer
-
-• Designed a rule-based Heuristic Decision Engine for mode auto-selection based on time-of-day
-  multipliers (Morning Rush 1.8×, Evening Rush 2.0×) and user profile signals
-
-• Deployed as an offline-first PWA with Service Worker caching and full graph fallback,
-  supporting low-connectivity India highway routing scenarios
-```
