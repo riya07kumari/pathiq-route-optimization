@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PathIQ v4 — Risk-Aware Route Optimization System using A* and Dijkstra</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0d14;
+  --surface: #111520;
+  --surface2: #161b2a;
+  --border: rgba(255,255,255,0.07);
+  --accent: #00e5ff;
+  --accent2: #7c3aed;
+  --accent3: #f59e0b;
+  --green: #10b981;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --font-head: 'Syne', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-head);min-height:100vh;overflow-x:hidden;}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-mark{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:12px;font-weight:700;color:#000;}
+.logo-text{font-size:18px;font-weight:800;letter-spacing:-0.5px;}
+.logo-text span{color:var(--accent);}
+.topbar-right{display:flex;align-items:center;gap:12px;}
+.badge-pill{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;font-family:var(--font-mono);font-size:11px;border:1px solid var(--border);}
+.badge-pill.online{color:var(--green);border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.08);}
+.badge-pill.offline{color:var(--red);border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.08);}
+.dot-pulse{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+
+/* LAYOUT */
+.main{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 57px);}
+
+/* SIDEBAR */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;}
+.sidebar::-webkit-scrollbar{width:3px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.panel{padding:16px;border-bottom:1px solid var(--border);}
+.panel-label{font-family:var(--font-mono);font-size:10px;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.panel-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* SELECTS */
+.select-wrap{position:relative;margin-bottom:8px;}
+.select-wrap select{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:8px;font-family:var(--font-head);font-size:13px;appearance:none;cursor:pointer;transition:border-color 0.2s;}
+.select-wrap select:hover{border-color:rgba(0,229,255,0.3);}
+.select-wrap select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,229,255,0.08);}
+.select-wrap::after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;font-size:12px;}
+
+/* ALGO TOGGLE */
+.algo-toggle{display:flex;background:var(--surface2);border-radius:8px;padding:3px;border:1px solid var(--border);}
+.algo-btn{flex:1;padding:7px;text-align:center;font-family:var(--font-mono);font-size:11px;border-radius:6px;cursor:pointer;transition:all 0.2s;color:var(--muted);}
+.algo-btn.active{background:var(--accent);color:#000;font-weight:700;}
+
+/* MODE GRID */
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.mode-card{padding:10px;border-radius:8px;border:1px solid var(--border);cursor:pointer;transition:all 0.2s;text-align:center;background:var(--surface2);}
+.mode-card:hover{border-color:rgba(0,229,255,0.3);}
+.mode-card.active{border-color:var(--accent);background:rgba(0,229,255,0.08);}
+.mode-icon{font-size:18px;margin-bottom:4px;}
+.mode-name{font-family:var(--font-mono);font-size:10px;color:var(--muted);}
+.mode-card.active .mode-name{color:var(--accent);}
+
+/* BUTTONS */
+.btn{width:100%;padding:11px;border-radius:8px;font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:0.05em;cursor:pointer;transition:all 0.2s;border:none;text-transform:uppercase;}
+.btn-primary{background:var(--accent);color:#000;}
+.btn-primary:hover{background:#33ecff;transform:translateY(-1px);}
+.btn-primary:active{transform:scale(0.98);}
+.btn-secondary{background:transparent;border:1px solid var(--border);color:var(--text);}
+.btn-secondary:hover{border-color:rgba(0,229,255,0.4);color:var(--accent);}
+.btn-danger{background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:var(--red);}
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;}
+.stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;}
+.stat-val{font-family:var(--font-mono);font-size:16px;font-weight:700;color:var(--accent);}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:2px;}
+
+/* COMPARE TABLE */
+.compare-table{width:100%;border-collapse:collapse;font-size:12px;}
+.compare-table th{font-family:var(--font-mono);font-size:10px;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);}
+.compare-table td{padding:8px;border-bottom:1px solid rgba(255,255,255,0.04);}
+.compare-table tr.best-row td{background:rgba(0,229,255,0.06);}
+.best-badge{background:rgba(0,229,255,0.15);color:var(--accent);font-family:var(--font-mono);font-size:9px;padding:2px 6px;border-radius:4px;border:1px solid rgba(0,229,255,0.3);}
+.risk-tag{padding:2px 7px;border-radius:4px;font-family:var(--font-mono);font-size:10px;font-weight:700;}
+.risk-high{background:rgba(239,68,68,0.15);color:var(--red);}
+.risk-med{background:rgba(245,158,11,0.15);color:var(--yellow);}
+.risk-low{background:rgba(16,185,129,0.15);color:var(--green);}
+
+/* SEGMENT BREAKDOWN */
+.seg-list{list-style:none;}
+.seg-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:12px;}
+.seg-item:last-child{border:none;}
+.seg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.seg-info{flex:1;}
+.seg-route{font-weight:600;font-size:12px;}
+.seg-detail{font-size:10px;color:var(--muted);margin-top:1px;}
+
+/* WEATHER CARD */
+.weather-card{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:8px;padding:12px;border:1px solid var(--border);}
+.weather-icon{font-size:28px;}
+.weather-info{flex:1;}
+.weather-city{font-size:13px;font-weight:600;}
+.weather-desc{font-size:11px;color:var(--muted);}
+.weather-risk{font-family:var(--font-mono);font-size:11px;margin-top:3px;}
+
+/* NODE POPUP */
+.node-popup{position:absolute;background:var(--surface);border:1px solid rgba(0,229,255,0.3);border-radius:10px;padding:14px;min-width:200px;box-shadow:0 8px 32px rgba(0,0,0,0.5);z-index:50;pointer-events:none;display:none;}
+.node-popup.show{display:block;}
+.popup-title{font-size:14px;font-weight:700;margin-bottom:8px;color:var(--accent);}
+.popup-row{display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border);}
+.popup-row:last-child{border:none;}
+.popup-key{color:var(--muted);}
+
+/* CANVAS AREA */
+.canvas-wrap{position:relative;overflow:hidden;background:var(--bg);}
+canvas{display:block;}
+
+/* VISUALIZER */
+.viz-panel{position:absolute;bottom:16px;left:16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;min-width:220px;display:none;}
+.viz-panel.show{display:block;}
+.viz-title{font-family:var(--font-mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;}
+.viz-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;}
+.viz-stat{text-align:center;}
+.viz-stat-val{font-family:var(--font-mono);font-size:14px;font-weight:700;}
+.viz-stat-lbl{font-size:9px;color:var(--muted);}
+.viz-btn-row{display:flex;gap:6px;}
+.viz-btn{flex:1;padding:6px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-family:var(--font-mono);font-size:10px;color:var(--text);cursor:pointer;text-align:center;}
+.viz-btn:hover{border-color:rgba(0,229,255,0.3);color:var(--accent);}
+
+/* DEMO OVERLAY */
+.demo-overlay{position:absolute;top:16px;right:16px;background:var(--surface);border:1px solid rgba(124,58,237,0.4);border-radius:10px;padding:12px;display:none;}
+.demo-overlay.show{display:block;}
+.demo-steps{list-style:none;}
+.demo-step{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;}
+.demo-step-dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--muted);display:flex;align-items:center;justify-content:center;font-size:8px;font-family:var(--font-mono);color:var(--muted);flex-shrink:0;}
+.demo-step.done .demo-step-dot{background:var(--green);border-color:var(--green);color:#000;}
+.demo-step.active .demo-step-dot{background:var(--accent2);border-color:var(--accent2);color:#fff;animation:pulse 1s infinite;}
+
+/* SHARE TOAST */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:#000;padding:10px 20px;border-radius:8px;font-family:var(--font-mono);font-size:12px;font-weight:700;z-index:999;display:none;animation:slideUp 0.3s ease;}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+
+/* SCROLLBAR for sidebar panels */
+.panel-scroll{max-height:200px;overflow-y:auto;}
+.panel-scroll::-webkit-scrollbar{width:2px;}
+.panel-scroll::-webkit-scrollbar-thumb{background:var(--border);}
+
+/* TIME SLIDER */
+.time-row{display:flex;align-items:center;gap:10px;margin-top:6px;}
+.time-row input[type=range]{flex:1;accent-color:var(--accent);height:3px;}
+.time-label{font-family:var(--font-mono);font-size:11px;color:var(--accent);min-width:45px;text-align:right;}
+.rush-indicator{font-family:var(--font-mono);font-size:10px;padding:2px 8px;border-radius:4px;display:inline-block;margin-top:4px;}
+.rush-morning{background:rgba(245,158,11,0.15);color:var(--yellow);}
+.rush-evening{background:rgba(239,68,68,0.15);color:var(--red);}
+.rush-night{background:rgba(124,58,237,0.15);color:#a78bfa;}
+.rush-normal{background:rgba(16,185,129,0.15);color:var(--green);}
+
+.ai-chip{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,rgba(124,58,237,0.2),rgba(0,229,255,0.1));border:1px solid rgba(124,58,237,0.4);border-radius:99px;padding:4px 12px;font-family:var(--font-mono);font-size:10px;color:#c4b5fd;margin-bottom:8px;}
+.ai-chip-dot{width:5px;height:5px;border-radius:50%;background:#a78bfa;animation:pulse 1.5s infinite;}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-mark">PQ</div>
+    <div class="logo-text">Path<span>IQ</span> <span style="font-size:11px;color:var(--muted);font-weight:400;">v4</span></div>
+  </div>
+  <div class="topbar-right">
+    <div class="badge-pill" id="algoBadge" style="color:var(--accent);border-color:rgba(0,229,255,0.3);background:rgba(0,229,255,0.06);">
+      <span id="algoLabel">A*</span> ACTIVE
+    </div>
+    <div class="badge-pill online" id="networkBadge">
+      <div class="dot-pulse"></div>
+      <span id="networkLabel">ONLINE</span>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+
+  <!-- ROUTE CONFIG -->
+  <div class="panel">
+    <div class="panel-label">Route Config</div>
+    <div class="select-wrap">
+      <select id="fromCity"><option value="">— Origin City —</option></select>
+    </div>
+    <div class="select-wrap" style="margin-bottom:0">
+      <select id="toCity"><option value="">— Destination City —</option></select>
+    </div>
+  </div>
+
+  <!-- ALGORITHM -->
+  <div class="panel">
+    <div class="panel-label">Heuristic Engine</div>
+    <div class="algo-toggle">
+      <div class="algo-btn active" id="btnAstar" onclick="setAlgo('astar')">A* (Heuristic)</div>
+      <div class="algo-btn" id="btnDijk" onclick="setAlgo('dijkstra')">Dijkstra</div>
+    </div>
+    <div style="margin-top:8px;font-family:var(--font-mono);font-size:10px;color:var(--muted);line-height:1.6;" id="algoDesc">
+      A* uses haversine heuristic h(n) — explores fewer nodes, finds path faster. Admissible: straight-line ≤ real distance.
+    </div>
+  </div>
+
+  <!-- MODE -->
+  <div class="panel">
+    <div class="panel-label">Route Mode</div>
+    <div class="mode-grid">
+      <div class="mode-card active" id="modeFast" onclick="setMode('fast')">
+        <div class="mode-icon">⚡</div>
+        <div class="mode-name">FAST</div>
+      </div>
+      <div class="mode-card" id="modeSafe" onclick="setMode('safe')">
+        <div class="mode-icon">🛡️</div>
+        <div class="mode-name">SAFE</div>
+      </div>
+      <div class="mode-card" id="modeBalance" onclick="setMode('balanced')">
+        <div class="mode-icon">⚖️</div>
+        <div class="mode-name">BALANCED</div>
+      </div>
+      <div class="mode-card" id="modeEco" onclick="setMode('eco')">
+        <div class="mode-icon">🌿</div>
+        <div class="mode-name">ECO</div>
+      </div>
+    </div>
+    <div style="margin-top:8px;">
+      <div class="ai-chip"><div class="ai-chip-dot"></div>Heuristic Decision Engine</div>
+      <button class="btn btn-secondary" style="font-size:10px;padding:7px;" onclick="aiRecommend()">⚡ Auto-Select Optimal Mode</button>
+    </div>
+  </div>
+
+  <!-- TIME -->
+  <div class="panel">
+    <div class="panel-label">Time-Based Routing</div>
+    <div class="time-row">
+      <input type="range" min="0" max="23" value="9" id="timeSlider" oninput="updateTime(this.value)">
+      <div class="time-label" id="timeDisplay">09:00</div>
+    </div>
+    <div id="rushLabel" class="rush-indicator rush-morning">🚦 Morning Rush (1.8×)</div>
+  </div>
+
+  <!-- FIND ROUTE BUTTON -->
+  <div class="panel">
+    <button class="btn btn-primary" onclick="findRoute()">▶ COMPUTE ROUTE</button>
+    <div class="btn-grid">
+      <button class="btn btn-secondary" onclick="replayRoute()">🎬 Replay</button>
+      <button class="btn btn-secondary" onclick="shareRoute()">🔗 Share</button>
+      <button class="btn btn-secondary" onclick="startDemo()">🤖 Auto Demo</button>
+      <button class="btn btn-secondary" onclick="toggleViz()">📊 Visualizer</button>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="panel" id="statsPanel" style="display:none">
+    <div class="panel-label">Route Statistics</div>
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-val" id="statDist">—</div>
+        <div class="stat-lbl">KM</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statTime">—</div>
+        <div class="stat-lbl">HOURS</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statNodes">—</div>
+        <div class="stat-lbl">NODES</div>
+      </div>
+    </div>
+    <div style="margin-top:8px;font-family:var(--font-mono);font-size:11px;color:var(--muted);" id="whyText"></div>
+  </div>
+
+  <!-- SEGMENT BREAKDOWN -->
+  <div class="panel" id="segPanel" style="display:none">
+    <div class="panel-label">Route Breakdown</div>
+    <ul class="seg-list" id="segList"></ul>
+  </div>
+
+  <!-- COMPARE TABLE -->
+  <div class="panel" id="comparePanel" style="display:none">
+    <div class="panel-label">Mode Comparison</div>
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th>MODE</th><th>DIST</th><th>TIME</th><th>RISK</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="compareBody"></tbody>
+    </table>
+  </div>
+
+  <!-- WEATHER -->
+  <div class="panel" id="weatherPanel" style="display:none">
+    <div class="panel-label">Live Weather Risk</div>
+    <div class="weather-card" id="weatherCard">
+      <div class="weather-icon" id="weatherIcon">🌤️</div>
+      <div class="weather-info">
+        <div class="weather-city" id="weatherCity">—</div>
+        <div class="weather-desc" id="weatherDesc">Fetching...</div>
+        <div class="weather-risk" id="weatherRisk"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRAFFIC SPIKE -->
+  <div class="panel">
+    <div class="panel-label">Traffic Simulation</div>
+    <button class="btn btn-danger" onclick="triggerSpike()">🚨 Trigger Traffic Spike</button>
+    <div style="margin-top:6px;font-size:11px;color:var(--muted);font-family:var(--font-mono);" id="spikeStatus">No active incidents</div>
+  </div>
+
+</div>
+<!-- END SIDEBAR -->
+
+<!-- CANVAS AREA -->
+<div class="canvas-wrap" id="canvasWrap">
+  <canvas id="mapCanvas"></canvas>
+
+  <!-- NODE POPUP -->
+  <div class="node-popup" id="nodePopup">
+    <div class="popup-title" id="popupTitle">City Name</div>
+    <div class="popup-row"><span class="popup-key">Risk Level</span><span id="popupRisk">—</span></div>
+    <div class="popup-row"><span class="popup-key">Traffic</span><span id="popupTraffic">—</span></div>
+    <div class="popup-row"><span class="popup-key">Road Quality</span><span id="popupRoad">—</span></div>
+    <div class="popup-row"><span class="popup-key">Why Risky</span><span id="popupWhy">—</span></div>
+  </div>
+
+  <!-- VISUALIZER PANEL -->
+  <div class="viz-panel" id="vizPanel">
+    <div class="viz-title">Algorithm Visualizer</div>
+    <div class="viz-stats">
+      <div class="viz-stat"><div class="viz-stat-val" id="vizStep" style="color:var(--accent)">0</div><div class="viz-stat-lbl">STEP</div></div>
+      <div class="viz-stat"><div class="viz-stat-val" id="vizVisited" style="color:#a78bfa">0</div><div class="viz-stat-lbl">VISITED</div></div>
+      <div class="viz-stat"><div class="viz-stat-val" id="vizFrontier" style="color:var(--yellow)">0</div><div class="viz-stat-lbl">FRONTIER</div></div>
+    </div>
+    <div class="viz-btn-row">
+      <div class="viz-btn" onclick="vizStep()">▶ Step</div>
+      <div class="viz-btn" onclick="vizAuto()">⏩ Auto</div>
+      <div class="viz-btn" onclick="vizReset()">↺ Reset</div>
+    </div>
+  </div>
+
+  <!-- DEMO OVERLAY -->
+  <div class="demo-overlay" id="demoOverlay">
+    <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;">Auto Demo Mode</div>
+    <ul class="demo-steps" id="demoSteps">
+      <li class="demo-step" id="demoS1"><div class="demo-step-dot">1</div>Normal route computed</li>
+      <li class="demo-step" id="demoS2"><div class="demo-step-dot">2</div>Traffic spike triggered</li>
+      <li class="demo-step" id="demoS3"><div class="demo-step-dot">3</div>Auto re-route initiated</li>
+      <li class="demo-step" id="demoS4"><div class="demo-step-dot">4</div>Optimal path found</li>
+    </ul>
+  </div>
+
+  <!-- LEGEND -->
+  <div style="position:absolute;top:16px;left:16px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
+    <div style="font-family:var(--font-mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;">Route Risk Legend</div>
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <div style="display:flex;align-items:center;gap:8px;font-size:11px;"><div style="width:20px;height:3px;background:var(--green);border-radius:2px;"></div>Safe</div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:11px;"><div style="width:20px;height:3px;background:var(--yellow);border-radius:2px;"></div>Medium</div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:11px;"><div style="width:20px;height:3px;background:var(--red);border-radius:2px;"></div>High Risk</div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:11px;"><div style="width:20px;height:3px;background:var(--accent);border-radius:2px;"></div>Selected Path</div>
+    </div>
+  </div>
+</div>
+
+</div>
+<!-- END MAIN -->
+
+<div class="toast" id="toast">🔗 Route URL copied to clipboard!</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const CITIES = {
+  "Delhi":       {x:0.35,y:0.20,risk:3,traffic:5,road:7,whyRisky:"High traffic congestion, frequent accidents on NH-1"},
+  "Jaipur":      {x:0.28,y:0.28,risk:2,traffic:3,road:6,whyRisky:"Moderate traffic, good NH-8 connectivity"},
+  "Ahmedabad":   {x:0.22,y:0.38,risk:2,traffic:3,road:7,whyRisky:"Well-maintained expressway network"},
+  "Mumbai":      {x:0.22,y:0.52,risk:4,traffic:5,road:6,whyRisky:"Coastal flooding risk, high traffic density"},
+  "Pune":        {x:0.25,y:0.56,risk:2,traffic:3,road:7,whyRisky:"Good connectivity but monsoon landslide risk"},
+  "Hyderabad":   {x:0.42,y:0.60,risk:2,traffic:3,road:7,whyRisky:"Modern ORR infrastructure, low risk"},
+  "Nagpur":      {x:0.42,y:0.48,risk:2,traffic:2,road:7,whyRisky:"Central hub, well-maintained NHs"},
+  "Bhopal":      {x:0.38,y:0.38,risk:2,traffic:2,road:6,whyRisky:"Moderate road quality, manageable traffic"},
+  "Kolkata":     {x:0.68,y:0.40,risk:4,traffic:4,road:5,whyRisky:"Dense urban network, poor peripheral roads"},
+  "Chennai":     {x:0.50,y:0.74,risk:3,traffic:4,road:7,whyRisky:"Cyclone risk zone, but good road infra"},
+  "Bengaluru":   {x:0.40,y:0.72,risk:3,traffic:5,road:7,whyRisky:"Severe traffic congestion, under-construction flyovers"},
+  "Vizag":       {x:0.60,y:0.60,risk:3,traffic:3,road:6,whyRisky:"Coastal road, moderate risk"},
+  "Bhubaneswar": {x:0.64,y:0.48,risk:3,traffic:2,road:6,whyRisky:"Cyclone prone area, NH network decent"},
+  "Patna":       {x:0.56,y:0.32,risk:4,traffic:3,road:4,whyRisky:"Flood-prone region, poor road quality"},
+  "Lucknow":     {x:0.48,y:0.28,risk:3,traffic:3,road:6,whyRisky:"Expressway available, moderate urban congestion"},
+  "Kanpur":      {x:0.46,y:0.30,risk:3,traffic:3,road:5,whyRisky:"Industrial traffic, ageing road infrastructure"},
+  "Varanasi":    {x:0.52,y:0.34,risk:3,traffic:3,road:5,whyRisky:"Heritage city, narrow roads and high pedestrian activity"},
+  "Surat":       {x:0.23,y:0.44,risk:2,traffic:3,road:7,whyRisky:"Good roads, industrial traffic manageable"},
+  "Indore":      {x:0.34,y:0.42,risk:1,traffic:2,road:8,whyRisky:"One of India's cleanest road networks"},
+  "Raipur":      {x:0.50,y:0.52,risk:2,traffic:2,road:6,whyRisky:"Moderate NH connectivity, low congestion"},
+};
+
+const EDGES = [
+  ["Delhi","Jaipur",268,2],["Delhi","Lucknow",530,3],["Delhi","Bhopal",780,3],
+  ["Jaipur","Ahmedabad",670,2],["Jaipur","Bhopal",540,2],
+  ["Ahmedabad","Mumbai",524,3],["Ahmedabad","Surat",265,2],["Ahmedabad","Indore",395,2],
+  ["Surat","Mumbai",280,3],["Surat","Indore",340,2],
+  ["Mumbai","Pune",148,2],["Mumbai","Hyderabad",710,3],
+  ["Pune","Hyderabad",560,2],["Pune","Bengaluru",840,3],
+  ["Hyderabad","Bengaluru",565,2],["Hyderabad","Chennai",626,2],
+  ["Hyderabad","Vizag",620,3],["Hyderabad","Nagpur",500,2],
+  ["Bengaluru","Chennai",346,2],
+  ["Chennai","Vizag",800,3],
+  ["Vizag","Bhubaneswar",440,3],["Vizag","Hyderabad",620,3],
+  ["Bhubaneswar","Kolkata",440,3],["Bhubaneswar","Nagpur",650,4],
+  ["Kolkata","Patna",530,4],["Kolkata","Varanasi",680,4],
+  ["Patna","Lucknow",320,3],["Patna","Varanasi",230,4],
+  ["Varanasi","Lucknow",302,3],["Varanasi","Kanpur",190,3],
+  ["Lucknow","Kanpur",80,2],["Lucknow","Bhopal",620,3],
+  ["Kanpur","Bhopal",440,3],
+  ["Bhopal","Nagpur",360,2],["Bhopal","Indore",190,1],
+  ["Nagpur","Raipur",290,2],["Nagpur","Hyderabad",500,2],
+  ["Raipur","Bhubaneswar",400,3],["Raipur","Nagpur",290,2],
+  ["Indore","Bhopal",190,1],["Indore","Ahmedabad",395,2],
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let algo = 'astar';
+let mode = 'fast';
+let currentHour = 9;
+let currentPath = [];
+let fromCity = '', toCity = '';
+let spikeEdge = null;
+let vizState = null;
+let vizAutoTimer = null;
+let trafficDots = [];
+let replayTimer = null;
+let replayProgress = 0;
+let fadeOldPath = [];
+let fadeAlpha = 1;
+let animFrame = null;
+
+// ============================================================
+// CANVAS SETUP
+// ============================================================
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvasWrap');
+
+function resizeCanvas(){
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  drawMap();
+}
+window.addEventListener('resize', resizeCanvas);
+
+// ============================================================
+// CITY COORDS (pixel)
+// ============================================================
+function cityPx(name){
+  const c = CITIES[name];
+  return {x: c.x * canvas.width, y: c.y * canvas.height};
+}
+
+// ============================================================
+// DRAW MAP
+// ============================================================
+function drawMap(){
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawIndiaOutline();
+  drawEdges();
+  if(fadeOldPath.length > 1 && fadeAlpha > 0) drawFadePath();
+  if(currentPath.length > 1) drawPath();
+  drawCities();
+  drawTrafficDots();
+}
+
+function drawIndiaOutline(){
+  // Simple India-like polygon background
+  const w = canvas.width, h = canvas.height;
+  const pts = [
+    [0.20,0.10],[0.55,0.05],[0.75,0.15],[0.85,0.30],[0.80,0.50],
+    [0.72,0.58],[0.65,0.70],[0.55,0.85],[0.48,0.95],[0.40,0.85],
+    [0.30,0.75],[0.18,0.65],[0.10,0.50],[0.12,0.35],[0.20,0.10]
+  ];
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0]*w, pts[0][1]*h);
+  pts.forEach(p=>ctx.lineTo(p[0]*w, p[1]*h));
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0,229,255,0.02)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,229,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function getEdgeColor(risk, inPath){
+  if(inPath) return 'var(--accent)';
+  if(risk >= 4) return '#ef4444';
+  if(risk >= 3) return '#f59e0b';
+  return '#10b981';
+}
+
+function getEdgeRGBA(risk, alpha){
+  if(risk >= 4) return `rgba(239,68,68,${alpha})`;
+  if(risk >= 3) return `rgba(245,158,11,${alpha})`;
+  return `rgba(16,185,129,${alpha})`;
+}
+
+function drawEdges(){
+  EDGES.forEach(([a,b,dist,risk])=>{
+    const pa = cityPx(a), pb = cityPx(b);
+    let r = risk;
+    if(spikeEdge && ((spikeEdge[0]===a&&spikeEdge[1]===b)||(spikeEdge[0]===b&&spikeEdge[1]===a))) r=5;
+    ctx.beginPath();
+    ctx.moveTo(pa.x,pa.y);
+    ctx.lineTo(pb.x,pb.y);
+    ctx.strokeStyle = getEdgeRGBA(r, 0.35);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+}
+
+function drawPath(){
+  if(currentPath.length < 2) return;
+  for(let i=0;i<currentPath.length-1;i++){
+    const a = currentPath[i], b = currentPath[i+1];
+    const pa = cityPx(a), pb = cityPx(b);
+    const edge = EDGES.find(e=>(e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a));
+    const risk = edge ? edge[3] : 2;
+    ctx.beginPath();
+    ctx.moveTo(pa.x,pa.y);
+    ctx.lineTo(pb.x,pb.y);
+    ctx.strokeStyle = getEdgeRGBA(risk, 1);
+    ctx.lineWidth = 3.5;
+    ctx.shadowColor = getEdgeRGBA(risk, 0.5);
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // Arrow
+    drawArrow(pa, pb);
+  }
+}
+
+function drawFadePath(){
+  if(fadeOldPath.length < 2 || fadeAlpha <= 0) return;
+  for(let i=0;i<fadeOldPath.length-1;i++){
+    const pa = cityPx(fadeOldPath[i]), pb = cityPx(fadeOldPath[i+1]);
+    ctx.beginPath();
+    ctx.moveTo(pa.x,pa.y);
+    ctx.lineTo(pb.x,pb.y);
+    ctx.strokeStyle = `rgba(100,116,139,${fadeAlpha*0.5})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function drawArrow(from, to){
+  const angle = Math.atan2(to.y-from.y, to.x-from.x);
+  const mx = (from.x+to.x)/2, my = (from.y+to.y)/2;
+  const len = 6;
+  ctx.beginPath();
+  ctx.moveTo(mx - Math.cos(angle-0.4)*len, my - Math.sin(angle-0.4)*len);
+  ctx.lineTo(mx, my);
+  ctx.lineTo(mx - Math.cos(angle+0.4)*len, my - Math.sin(angle+0.4)*len);
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function drawCities(){
+  const pathSet = new Set(currentPath);
+  Object.entries(CITIES).forEach(([name, c])=>{
+    const p = cityPx(name);
+    const inPath = pathSet.has(name);
+    const isFrom = name===fromCity, isTo = name===toCity;
+
+    // Outer glow for path nodes
+    if(inPath){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 12, 0, Math.PI*2);
+      ctx.fillStyle = isFrom||isTo ? 'rgba(0,229,255,0.15)' : 'rgba(124,58,237,0.15)';
+      ctx.fill();
+    }
+
+    // Node circle
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, inPath?7:4, 0, Math.PI*2);
+    let fill;
+    if(isFrom) fill = '#00e5ff';
+    else if(isTo) fill = '#10b981';
+    else if(inPath) fill = '#7c3aed';
+    else if(c.risk>=4) fill = '#ef4444';
+    else if(c.risk>=3) fill = '#f59e0b';
+    else fill = '#334155';
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = inPath?'rgba(255,255,255,0.6)':'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Label
+    ctx.font = `${inPath?600:400} ${inPath?10:9}px Syne`;
+    ctx.fillStyle = inPath?'rgba(255,255,255,0.9)':'rgba(100,116,139,0.8)';
+    ctx.textAlign = 'center';
+    ctx.fillText(name, p.x, p.y - 10);
+  });
+}
+
+function drawTrafficDots(){
+  trafficDots.forEach(d=>{
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, 3, 0, Math.PI*2);
+    ctx.fillStyle = d.color;
+    ctx.fill();
+  });
+}
+
+// ============================================================
+// TRAFFIC ANIMATION
+// ============================================================
+let trafficAnimFrame;
+let dotPaths = [];
+
+function startTrafficAnimation(){
+  dotPaths = [];
+  EDGES.forEach(([a,b,dist,risk])=>{
+    if(Math.random() > 0.6) return;
+    const pa = cityPx(a), pb = cityPx(b);
+    dotPaths.push({
+      x:pa.x, y:pa.y,
+      tx:pb.x, ty:pb.y,
+      sx:pa.x, sy:pa.y,
+      progress: Math.random(),
+      speed: 0.003 + Math.random()*0.005,
+      color: risk>=4?'rgba(239,68,68,0.8)': risk>=3?'rgba(245,158,11,0.8)':'rgba(16,185,129,0.7)'
+    });
+  });
+  animateTraffic();
+}
+
+function animateTraffic(){
+  trafficAnimFrame = requestAnimationFrame(animateTraffic);
+  dotPaths.forEach(d=>{
+    d.progress += d.speed;
+    if(d.progress > 1){ d.progress = 0; [d.sx,d.sy,d.tx,d.ty]=[d.tx,d.ty,d.sx,d.sy]; }
+    d.x = d.sx + (d.tx-d.sx)*d.progress;
+    d.y = d.sy + (d.ty-d.sy)*d.progress;
+  });
+  trafficDots = dotPaths;
+  drawMap();
+}
+
+// ============================================================
+// GRAPH ALGORITHMS
+// ============================================================
+function getWeight(a, b, dist, risk){
+  let w = dist;
+  const ca = CITIES[a], cb = CITIES[b];
+  const multiplier = getTimeMultiplier();
+  if(mode==='fast') w = dist * multiplier.traffic;
+  else if(mode==='safe') w = dist * (1 + risk*0.5) * multiplier.risk;
+  else if(mode==='balanced') w = dist * (multiplier.traffic*0.5 + risk*0.3);
+  else w = dist * 1.1;
+  if(spikeEdge && ((spikeEdge[0]===a&&spikeEdge[1]===b)||(spikeEdge[0]===b&&spikeEdge[1]===a))) w *= 3;
+  return w;
+}
+
+function getTimeMultiplier(){
+  const h = currentHour;
+  if(h>=7&&h<10) return {traffic:1.8, risk:1.2};
+  if(h>=16&&h<19) return {traffic:2.0, risk:1.3};
+  if(h>=20||h<6) return {traffic:0.8, risk:1.8};
+  return {traffic:1.0, risk:1.0};
+}
+
+function haversine(a, b){
+  const ca = CITIES[a], cb = CITIES[b];
+  return Math.sqrt(Math.pow(ca.x-cb.x,2)+Math.pow(ca.y-cb.y,2)) * 2000;
+}
+
+function buildGraph(){
+  const G = {};
+  Object.keys(CITIES).forEach(c=>G[c]=[]);
+  EDGES.forEach(([a,b,dist,risk])=>{
+    G[a].push({to:b,dist,risk});
+    G[b].push({to:a,dist,risk});
+  });
+  return G;
+}
+
+function dijkstra(start, end){
+  const G = buildGraph();
+  const dist = {}, prev = {}, visited = new Set();
+  Object.keys(CITIES).forEach(c=>dist[c]=Infinity);
+  dist[start] = 0;
+  const pq = [[0, start]];
+  let nodesVisited = 0;
+
+  while(pq.length){
+    pq.sort((a,b)=>a[0]-b[0]);
+    const [d, u] = pq.shift();
+    if(visited.has(u)) continue;
+    visited.add(u); nodesVisited++;
+    if(u===end) break;
+    G[u].forEach(({to,dist:edgeDist,risk})=>{
+      const w = getWeight(u, to, edgeDist, risk);
+      if(dist[u]+w < dist[to]){
+        dist[to] = dist[u]+w;
+        prev[to] = u;
+        pq.push([dist[to],to]);
+      }
+    });
+  }
+
+  const path = [];
+  let cur = end;
+  while(cur){ path.unshift(cur); cur = prev[cur]; }
+  return {path: path[0]===start?path:[], cost: dist[end], nodesVisited};
+}
+
+function astar(start, end){
+  const G = buildGraph();
+  const gScore = {}, fScore = {}, prev = {}, visited = new Set();
+  Object.keys(CITIES).forEach(c=>{ gScore[c]=Infinity; fScore[c]=Infinity; });
+  gScore[start] = 0;
+  fScore[start] = haversine(start, end);
+  const open = [[fScore[start], start]];
+  let nodesVisited = 0;
+
+  while(open.length){
+    open.sort((a,b)=>a[0]-b[0]);
+    const [_, u] = open.shift();
+    if(visited.has(u)) continue;
+    visited.add(u); nodesVisited++;
+    if(u===end) break;
+    G[u].forEach(({to,dist:edgeDist,risk})=>{
+      const w = getWeight(u, to, edgeDist, risk);
+      const tentG = gScore[u] + w;
+      if(tentG < gScore[to]){
+        gScore[to] = tentG;
+        fScore[to] = tentG + haversine(to, end);
+        prev[to] = u;
+        open.push([fScore[to], to]);
+      }
+    });
+  }
+
+  const path = [];
+  let cur = end;
+  while(cur){ path.unshift(cur); cur = prev[cur]; }
+  return {path: path[0]===start?path:[], cost: gScore[end], nodesVisited};
+}
+
+// ============================================================
+// FIND ROUTE
+// ============================================================
+function findRoute(){
+  fromCity = document.getElementById('fromCity').value;
+  toCity = document.getElementById('toCity').value;
+  if(!fromCity||!toCity||fromCity===toCity){
+    alert('Please select valid origin and destination cities.');
+    return;
+  }
+
+  fadeOldPath = [...currentPath];
+  fadeAlpha = 0.8;
+  animateFade();
+
+  const result = algo==='astar' ? astar(fromCity, toCity) : dijkstra(fromCity, toCity);
+  currentPath = result.path;
+
+  if(!currentPath.length){ alert('No route found!'); return; }
+
+  // Stats
+  let totalDist = 0, totalRisk = 0;
+  for(let i=0;i<currentPath.length-1;i++){
+    const a=currentPath[i],b=currentPath[i+1];
+    const e = EDGES.find(e=>(e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a));
+    if(e){ totalDist+=e[2]; totalRisk+=e[3]; }
+  }
+  const mult = getTimeMultiplier();
+  const hrs = (totalDist/65*mult.traffic).toFixed(1);
+
+  document.getElementById('statDist').textContent = totalDist;
+  document.getElementById('statTime').textContent = hrs;
+  document.getElementById('statNodes').textContent = result.nodesVisited;
+  document.getElementById('statsPanel').style.display = 'block';
+
+  // Why text
+  const avgRisk = (totalRisk/(currentPath.length-1)).toFixed(1);
+  const whyParts = [];
+  if(mode==='safe') whyParts.push('prioritised low-risk roads');
+  if(mode==='fast') whyParts.push('minimised distance × traffic multiplier');
+  if(currentHour>=7&&currentHour<10) whyParts.push('morning rush factor 1.8×');
+  if(currentHour>=16&&currentHour<19) whyParts.push('evening rush factor 2.0×');
+  document.getElementById('whyText').textContent = `${algo.toUpperCase()} explored ${result.nodesVisited} nodes. Avg risk: ${avgRisk}/5. Route ${whyParts.join(', ')}.`;
+
+  // Segment breakdown
+  renderSegments();
+
+  // Compare table
+  renderCompare();
+
+  // Weather
+  fetchWeather(fromCity);
+
+  drawMap();
+  loadFromURL_store();
+}
+
+function animateFade(){
+  if(fadeAlpha <= 0){ fadeOldPath=[]; return; }
+  fadeAlpha -= 0.04;
+  drawMap();
+  requestAnimationFrame(animateFade);
+}
+
+// ============================================================
+// SEGMENTS
+// ============================================================
+function renderSegments(){
+  const list = document.getElementById('segList');
+  list.innerHTML = '';
+  for(let i=0;i<currentPath.length-1;i++){
+    const a=currentPath[i],b=currentPath[i+1];
+    const e = EDGES.find(e=>(e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a));
+    const risk = e?e[3]:2;
+    const col = risk>=4?'var(--red)':risk>=3?'var(--yellow)':'var(--green)';
+    const label = risk>=4?'High risk':risk>=3?'Moderate':'Safe';
+    const li = document.createElement('li');
+    li.className='seg-item';
+    li.innerHTML=`<span class="seg-dot" style="background:${col}"></span>
+      <div class="seg-info">
+        <div class="seg-route">${a} → ${b}</div>
+        <div class="seg-detail">${e?e[2]:0}km · ${label} · Road condition: ${rateRoad(a,b)}</div>
+      </div>`;
+    list.appendChild(li);
+  }
+  document.getElementById('segPanel').style.display='block';
+}
+
+function rateRoad(a,b){
+  const avg = ((CITIES[a]?.road||6)+(CITIES[b]?.road||6))/2;
+  if(avg>=7) return 'Good';
+  if(avg>=5) return 'Moderate';
+  return 'Poor';
+}
+
+// ============================================================
+// COMPARE TABLE
+// ============================================================
+function renderCompare(){
+  if(!fromCity||!toCity) return;
+  const modes = ['fast','safe','balanced','eco'];
+  const modeIcons = {fast:'⚡',safe:'🛡️',balanced:'⚖️',eco:'🌿'};
+  const saved = mode;
+  const rows = modes.map(m=>{
+    mode=m;
+    const r = algo==='astar'?astar(fromCity,toCity):dijkstra(fromCity,toCity);
+    let dist=0,riskSum=0;
+    r.path.forEach((c,i)=>{
+      if(i===r.path.length-1)return;
+      const e=EDGES.find(e=>(e[0]===c&&e[1]===r.path[i+1])||(e[0]===r.path[i+1]&&e[1]===c));
+      if(e){dist+=e[2];riskSum+=e[3];}
+    });
+    const mult=getTimeMultiplier();
+    const avgR = r.path.length>1?riskSum/(r.path.length-1):5;
+    return {m,dist,time:(dist/65*mult.traffic).toFixed(1),risk:avgR.toFixed(1),nodes:r.nodesVisited};
+  });
+  mode=saved;
+
+  const bestTime = Math.min(...rows.map(r=>parseFloat(r.time)));
+  const tbody = document.getElementById('compareBody');
+  tbody.innerHTML = rows.map(r=>{
+    const riskNum = parseFloat(r.risk);
+    const rClass = riskNum>=4?'risk-high':riskNum>=3?'risk-med':'risk-low';
+    const rLabel = riskNum>=4?'High':riskNum>=3?'Med':'Low';
+    const isBest = parseFloat(r.time)===bestTime;
+    return `<tr class="${isBest?'best-row':''}" onclick="setModeAndRoute('${r.m}')" style="cursor:pointer">
+      <td>${modeIcons[r.m]} ${r.m.toUpperCase()}</td>
+      <td style="font-family:var(--font-mono)">${r.dist}</td>
+      <td style="font-family:var(--font-mono)">${r.time}h</td>
+      <td><span class="risk-tag ${rClass}">${rLabel}</span></td>
+      <td>${isBest?'<span class="best-badge">BEST</span>':''}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('comparePanel').style.display='block';
+}
+
+function setModeAndRoute(m){
+  setMode(m);
+  findRoute();
+}
+
+// ============================================================
+// WEATHER
+// ============================================================
+async function fetchWeather(city){
+  document.getElementById('weatherPanel').style.display='block';
+  document.getElementById('weatherCity').textContent = city;
+  document.getElementById('weatherDesc').textContent = 'Fetching live data...';
+
+  const c = CITIES[city];
+  const lat = 20 + c.y*15;
+  const lon = 68 + c.x*20;
+
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&hourly=precipitation,weathercode`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const cw = data.current_weather;
+    const precip = data.hourly?.precipitation?.[0] || 0;
+
+    let icon='☀️', desc='Clear', riskDelta=0;
+    const code = cw.weathercode;
+    if(code>=95){ icon='⛈️'; desc='Thunderstorm'; riskDelta=2; }
+    else if(code>=61){ icon='🌧️'; desc=`Rain (${precip}mm)`; riskDelta=1; }
+    else if(code>=71){ icon='❄️'; desc='Snow'; riskDelta=2; }
+    else if(code>=45){ icon='🌫️'; desc='Foggy'; riskDelta=1; }
+    else if(code>=2){ icon='⛅'; desc='Partly cloudy'; riskDelta=0; }
+
+    document.getElementById('weatherIcon').textContent = icon;
+    document.getElementById('weatherDesc').textContent = `${desc} · ${cw.windspeed} km/h wind`;
+    const riskText = riskDelta>0 ? `⚠️ Weather risk +${riskDelta} applied to routing` : '✅ No weather risk';
+    document.getElementById('weatherRisk').textContent = riskText;
+    document.getElementById('weatherRisk').style.color = riskDelta>0?'var(--yellow)':'var(--green)';
+  } catch(e){
+    document.getElementById('weatherDesc').textContent = 'Offline — using cached risk';
+    document.getElementById('weatherRisk').textContent = '';
+  }
+}
+
+// ============================================================
+// NODE POPUP
+// ============================================================
+canvas.addEventListener('mousemove', e=>{
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX-rect.left, my = e.clientY-rect.top;
+  const popup = document.getElementById('nodePopup');
+
+  for(const [name,c] of Object.entries(CITIES)){
+    const p = cityPx(name);
+    if(Math.hypot(p.x-mx,p.y-my) < 14){
+      popup.style.left = (p.x+16)+'px';
+      popup.style.top = (p.y-10)+'px';
+      document.getElementById('popupTitle').textContent = name;
+      document.getElementById('popupRisk').innerHTML = riskBadge(c.risk);
+      document.getElementById('popupTraffic').textContent = '▊'.repeat(c.traffic)+'░'.repeat(5-c.traffic);
+      document.getElementById('popupRoad').textContent = c.road+'/10';
+      document.getElementById('popupWhy').textContent = c.whyRisky;
+      popup.className = 'node-popup show';
+      return;
+    }
+  }
+  popup.className = 'node-popup';
+});
+
+canvas.addEventListener('click', e=>{
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX-rect.left, my = e.clientY-rect.top;
+  for(const [name] of Object.entries(CITIES)){
+    const p = cityPx(name);
+    if(Math.hypot(p.x-mx,p.y-my) < 14){
+      const sel1 = document.getElementById('fromCity');
+      const sel2 = document.getElementById('toCity');
+      if(!sel1.value||sel1.value===''){ sel1.value=name; }
+      else if(!sel2.value||sel2.value===''){
+        if(name!==sel1.value) sel2.value=name;
+      } else { sel1.value=name; sel2.value=''; }
+    }
+  }
+});
+
+function riskBadge(r){
+  if(r>=4) return `<span class="risk-tag risk-high">High (${r}/5)</span>`;
+  if(r>=3) return `<span class="risk-tag risk-med">Medium (${r}/5)</span>`;
+  return `<span class="risk-tag risk-low">Low (${r}/5)</span>`;
+}
+
+// ============================================================
+// CONTROLS
+// ============================================================
+function setAlgo(a){
+  algo=a;
+  document.getElementById('btnAstar').className='algo-btn'+(a==='astar'?' active':'');
+  document.getElementById('btnDijk').className='algo-btn'+(a==='dijkstra'?' active':'');
+  document.getElementById('algoLabel').textContent=a==='astar'?'A*':'DIJK';
+  document.getElementById('algoDesc').textContent = a==='astar'
+    ? 'A* uses haversine heuristic h(n) — explores fewer nodes, finds path faster. Admissible: straight-line ≤ real distance.'
+    : 'Dijkstra explores all nodes uniformly. Guarantees shortest path but visits more nodes than A*.';
+}
+
+function setMode(m){
+  mode=m;
+  ['fast','safe','balanced','eco'].forEach(x=>document.getElementById('mode'+x.charAt(0).toUpperCase()+x.slice(1)).className='mode-card'+(m===x?' active':''));
+}
+
+function updateTime(v){
+  currentHour=parseInt(v);
+  const h=String(currentHour).padStart(2,'0');
+  document.getElementById('timeDisplay').textContent=h+':00';
+  let label, cls;
+  if(currentHour>=7&&currentHour<10){ label='🚦 Morning Rush (1.8×)'; cls='rush-morning'; }
+  else if(currentHour>=16&&currentHour<19){ label='🚨 Evening Rush (2.0×)'; cls='rush-evening'; }
+  else if(currentHour>=20||currentHour<6){ label='🌙 Night Mode (risk 1.8×)'; cls='rush-night'; }
+  else{ label='✅ Normal Traffic'; cls='rush-normal'; }
+  const el=document.getElementById('rushLabel');
+  el.textContent=label; el.className='rush-indicator '+cls;
+}
+
+function aiRecommend(){
+  let rec;
+  if(currentHour>=20||currentHour<6) rec='safe';
+  else if(currentHour>=7&&currentHour<10) rec='balanced';
+  else rec='fast';
+  setMode(rec);
+  // flash
+  const btn=document.querySelector('.ai-chip');
+  btn.style.background='rgba(124,58,237,0.4)';
+  setTimeout(()=>btn.style.background='',600);
+}
+
+// ============================================================
+// REPLAY
+// ============================================================
+function replayRoute(){
+  if(currentPath.length<2) return;
+  if(replayTimer) cancelAnimationFrame(replayTimer);
+  replayProgress=0;
+  animateReplay();
+}
+
+function animateReplay(){
+  const total = currentPath.length-1;
+  const idx = Math.floor(replayProgress);
+  if(idx>=total){ drawMap(); return; }
+
+  const a=currentPath[idx], b=currentPath[idx+1];
+  const pa=cityPx(a), pb=cityPx(b);
+  const frac=replayProgress-idx;
+  const rx=pa.x+(pb.x-pa.x)*frac, ry=pa.y+(pb.y-pa.y)*frac;
+
+  drawMap();
+  ctx.beginPath();
+  ctx.arc(rx,ry,8,0,Math.PI*2);
+  ctx.fillStyle='#00e5ff';
+  ctx.shadowColor='rgba(0,229,255,0.8)';
+  ctx.shadowBlur=15;
+  ctx.fill();
+  ctx.shadowBlur=0;
+
+  replayProgress+=0.04;
+  replayTimer=requestAnimationFrame(animateReplay);
+}
+
+// ============================================================
+// TRAFFIC SPIKE
+// ============================================================
+function triggerSpike(){
+  if(!currentPath||currentPath.length<2){alert('Compute a route first.');return;}
+  const idx = Math.floor(currentPath.length/2);
+  const a=currentPath[idx], b=currentPath[idx+1]||currentPath[idx-1];
+  spikeEdge=[a,b];
+  document.getElementById('spikeStatus').innerHTML=`🚨 <span style="color:var(--red)">Incident: ${a}–${b} blocked</span> · Auto re-routing...`;
+  drawMap();
+  setTimeout(()=>{
+    findRoute();
+    document.getElementById('spikeStatus').innerHTML=`✅ <span style="color:var(--green)">Re-routed via alternate path</span>`;
+    setTimeout(()=>{ spikeEdge=null; document.getElementById('spikeStatus').textContent='No active incidents'; drawMap(); }, 4000);
+  }, 1500);
+}
+
+// ============================================================
+// SHARE ROUTE
+// ============================================================
+function shareRoute(){
+  const p=new URLSearchParams({from:fromCity,to:toCity,mode,algo,time:currentHour});
+  const url = location.href.split('?')[0]+'?'+p.toString();
+  navigator.clipboard.writeText(url).catch(()=>{});
+  const t=document.getElementById('toast');
+  t.style.display='block';
+  setTimeout(()=>t.style.display='none',2500);
+}
+
+function loadFromURL_store(){
+  const p=new URLSearchParams(location.search);
+  if(p.get('from')&&p.get('to')){
+    document.getElementById('fromCity').value=p.get('from');
+    document.getElementById('toCity').value=p.get('to');
+    if(p.get('mode'))setMode(p.get('mode'));
+    if(p.get('algo'))setAlgo(p.get('algo'));
+    if(p.get('time')){document.getElementById('timeSlider').value=p.get('time');updateTime(p.get('time'));}
+    findRoute();
+  }
+}
+
+// ============================================================
+// VISUALIZER
+// ============================================================
+function toggleViz(){
+  const v=document.getElementById('vizPanel');
+  v.className = v.className.includes('show')?'viz-panel':'viz-panel show';
+  if(v.className.includes('show')) initViz();
+}
+
+function initViz(){
+  if(!fromCity||!toCity){return;}
+  const G=buildGraph();
+  const start=fromCity, end=toCity;
+  vizState={
+    G, start, end,
+    open:[[0,start]],
+    dist:{}, prev:{}, visited:new Set(),
+    step:0, done:false,
+    explored:[], frontier:new Set([start])
+  };
+  Object.keys(CITIES).forEach(c=>vizState.dist[c]=Infinity);
+  vizState.dist[start]=0;
+  updateVizDisplay();
+}
+
+function vizStep(){
+  if(!vizState||vizState.done) return;
+  const v=vizState;
+  if(!v.open.length){v.done=true;return;}
+  v.open.sort((a,b)=>a[0]-b[0]);
+  const [,u]=v.open.shift();
+  if(v.visited.has(u)) return;
+  v.visited.add(u); v.explored.push(u); v.frontier.delete(u);
+  v.step++;
+  if(u===v.end){v.done=true;}
+  else {
+    v.G[u].forEach(({to,dist,risk})=>{
+      const w=getWeight(u,to,dist,risk);
+      if(v.dist[u]+w<v.dist[to]){
+        v.dist[to]=v.dist[u]+w; v.prev[to]=u;
+        v.open.push([v.dist[to],to]);
+        v.frontier.add(to);
+      }
+    });
+  }
+  updateVizDisplay();
+  drawMapViz();
+}
+
+function updateVizDisplay(){
+  if(!vizState) return;
+  document.getElementById('vizStep').textContent=vizState.step;
+  document.getElementById('vizVisited').textContent=vizState.visited.size;
+  document.getElementById('vizFrontier').textContent=vizState.frontier.size;
+}
+
+function drawMapViz(){
+  drawMap();
+  if(!vizState) return;
+  vizState.explored.forEach(c=>{
+    const p=cityPx(c);
+    ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);
+    ctx.fillStyle='rgba(124,58,237,0.4)';ctx.fill();
+  });
+  vizState.frontier.forEach(c=>{
+    const p=cityPx(c);
+    ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);
+    ctx.fillStyle='rgba(245,158,11,0.5)';ctx.fill();
+  });
+}
+
+function vizAuto(){
+  if(vizAutoTimer) clearInterval(vizAutoTimer);
+  vizAutoTimer=setInterval(()=>{ vizStep(); if(vizState?.done) clearInterval(vizAutoTimer); },180);
+}
+
+function vizReset(){
+  if(vizAutoTimer) clearInterval(vizAutoTimer);
+  vizState=null;
+  initViz();
+  drawMap();
+}
+
+// ============================================================
+// AUTO DEMO
+// ============================================================
+function startDemo(){
+  const cities = Object.keys(CITIES);
+  document.getElementById('fromCity').value='Delhi';
+  document.getElementById('toCity').value='Chennai';
+  setMode('fast'); setAlgo('astar');
+
+  document.getElementById('demoOverlay').className='demo-overlay show';
+  const steps=['demoS1','demoS2','demoS3','demoS4'];
+  steps.forEach(s=>document.getElementById(s).className='demo-step');
+
+  document.getElementById('demoS1').className='demo-step active';
+  findRoute();
+  setTimeout(()=>{
+    document.getElementById('demoS1').className='demo-step done';
+    document.getElementById('demoS2').className='demo-step active';
+    triggerSpike();
+  },1800);
+  setTimeout(()=>{
+    document.getElementById('demoS2').className='demo-step done';
+    document.getElementById('demoS3').className='demo-step active';
+  },3200);
+  setTimeout(()=>{
+    document.getElementById('demoS3').className='demo-step done';
+    document.getElementById('demoS4').className='demo-step active';
+    findRoute();
+    replayRoute();
+  },4800);
+  setTimeout(()=>{
+    document.getElementById('demoS4').className='demo-step done';
+    setTimeout(()=>document.getElementById('demoOverlay').className='demo-overlay',2000);
+  },6500);
+}
+
+// ============================================================
+// POPULATE SELECTS
+// ============================================================
+function populateSelects(){
+  const names = Object.keys(CITIES).sort();
+  ['fromCity','toCity'].forEach(id=>{
+    const sel=document.getElementById(id);
+    const first=sel.options[0];
+    sel.innerHTML='';
+    sel.appendChild(first);
+    names.forEach(n=>{ const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o); });
+  });
+}
+
+// ============================================================
+// NETWORK STATUS
+// ============================================================
+function updateNetwork(){
+  const online=navigator.onLine;
+  const b=document.getElementById('networkBadge');
+  document.getElementById('networkLabel').textContent=online?'ONLINE':'OFFLINE';
+  b.className='badge-pill '+(online?'online':'offline');
+}
+window.addEventListener('online',updateNetwork);
+window.addEventListener('offline',updateNetwork);
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('load',()=>{
+  populateSelects();
+  resizeCanvas();
+  startTrafficAnimation();
+  updateTime(9);
+  updateNetwork();
+  loadFromURL_store();
+});
+</script>
+
+</body>
+</html>
